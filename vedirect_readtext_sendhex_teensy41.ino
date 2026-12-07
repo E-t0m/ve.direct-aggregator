@@ -600,9 +600,14 @@ void send_temp_blocks() {
 		char ser[24], tmp[16];
 		sprintf(ser, "TEMP-P%d-S%d", TEMP_PIN, s);
 		// manual float formatting -- avoid sprintf %f (often unsupported on AVR)
-		int t_whole = (int)t;
-		int t_frac  = abs((int)((t - t_whole) * 100));
-		sprintf(tmp, "%d.%02d", t_whole, t_frac);
+		// sign handled separately: (int) truncates toward zero, so -0.9..0 would
+		// otherwise round to 0 and lose its sign; fraction is rounded, not truncated
+		int   neg     = (t < 0);
+		float a       = neg ? -t : t;
+		int   a_whole = (int)a;
+		int   a_frac  = (int)((a - a_whole) * 100 + 0.5f);
+		if (a_frac > 99) { a_frac -= 100; a_whole++; }   // carry from rounding
+		sprintf(tmp, "%s%d.%02d", neg ? "-" : "", a_whole, a_frac);
 		char blk[256];
 		int  pos = 0;
 		pos += sprintf(blk + pos, "PID\t0x9999\r\n");
